@@ -1,96 +1,119 @@
 
 import 'react-native-gesture-handler';
-import React, { useEffect, useState, useRef } from 'react';
+
+import React, { useState, useEffect, useRef } from 'react';
 
 import {
   View,
   Text,
+  StyleSheet,
   TextInput,
   Button,
-  Modal,
-  Pressable,
   ScrollView,
+  Modal,
+  TouchableOpacity,
   ActivityIndicator,
-  StyleSheet,
   Platform,
+  Animated,
 } from 'react-native';
 
 import {
   GestureHandlerRootView,
 } from 'react-native-gesture-handler';
 
+// Corrected Swipeable import
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 
-import {
-  SafeAreaProvider,
-  SafeAreaView,
-} from 'react-native-safe-area-context';
+const Tab = createBottomTabNavigator();
+const Drawer = createDrawerNavigator();
 
-// Reusable swipeable list item
-function SwipeableItem({ name, onSwipe }) {
-  const swipeRef = useRef(null);
+// Reusable Swipeable list item
+function SwipeableItem({ itemName, onSelect }) {
+  const swipeableRef = useRef(null);
 
-  function renderRightActions() {
-    return (
-      <View style={styles.swipeAction}>
-        <Text style={styles.swipeText}>View</Text>
-      </View>
-    );
-  }
+  const handleSwipe = () => {
+    swipeableRef.current?.close();
+    onSelect(itemName);
+  };
+
+  const renderRightActions = () => (
+    <View style={styles.swipeAction}>
+      <Text style={styles.swipeActionText}>
+        View
+      </Text>
+    </View>
+  );
 
   return (
     <Swipeable
-      ref={swipeRef}
+      ref={swipeableRef}
       renderRightActions={renderRightActions}
-      rightThreshold={30}
+      onSwipeableOpen={handleSwipe}
+      rightThreshold={40}
       overshootRight={false}
-      enableTrackpadTwoFingerGesture={true}
-      touchAction="pan-y"
-      onSwipeableOpen={() => {
-        swipeRef.current?.close();
-        onSwipe(name);
-      }}
+      enableTrackpadTwoFingerGesture
     >
-      <View style={styles.listItem}>
-        <Text style={styles.itemText}>{name}</Text>
-      </View>
+      <TouchableOpacity
+        style={styles.listItem}
+        onPress={() => onSelect(itemName)}
+        activeOpacity={0.7}
+      >
+        <Text style={styles.itemText}>
+          {itemName}
+        </Text>
+      </TouchableOpacity>
     </Swipeable>
   );
 }
 
-// Reusable Star Wars screen
-function StarWarsList({ title, endpoint, labelField }) {
+// Reusable screen for Planets, Films, and Spaceships
+function StarWarsScreen({ title, endpoint }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
   const [searchText, setSearchText] = useState('');
+  const [modalVisible, setModalVisible] = useState(false);
   const [modalText, setModalText] = useState('');
   const [modalTitle, setModalTitle] = useState('');
-  const [modalVisible, setModalVisible] = useState(false);
 
-  // Fetch data from the Star Wars API
+  // Animation values for Module 05 Assignment 2
+  const fadeAnimation = useRef(
+    new Animated.Value(0)
+  ).current;
+
+  const scaleAnimation = useRef(
+    new Animated.Value(0.75)
+  ).current;
+
+  // Fetch data from Star Wars API
   useEffect(() => {
     let active = true;
 
     async function fetchData() {
       try {
+        setLoading(true);
+        setError('');
+
         const response = await fetch(
-          `https://swapi.dev/api/${endpoint}/`
+          `https://swapi.info/api/${endpoint}`
         );
 
         if (!response.ok) {
-          throw new Error('Failed to fetch data');
+          throw new Error('Unable to fetch data.');
         }
 
         const data = await response.json();
 
         if (active) {
-          setItems(data.results);
+          setItems(
+            Array.isArray(data)
+              ? data
+              : data.results || []
+          );
         }
       } catch (err) {
         if (active) {
@@ -110,33 +133,89 @@ function StarWarsList({ title, endpoint, labelField }) {
     };
   }, [endpoint]);
 
-  // Display the submitted search text
-  function handleSearch() {
-    setModalTitle('Search Result');
-    setModalText(`You entered: ${searchText}`);
-    setModalVisible(true);
-  }
+  // Open modal and reset animation values
+  const openModal = (heading, message) => {
+    fadeAnimation.stopAnimation();
+    scaleAnimation.stopAnimation();
 
-  // Display the name of the swiped item
-  function handleSwipe(name) {
-    setModalTitle('Selected Item');
-    setModalText(name);
-    setModalVisible(true);
-  }
+    fadeAnimation.setValue(0);
+    scaleAnimation.setValue(0.75);
 
-  // Close the modal dialog
-  function closeModal() {
-    setModalVisible(false);
-  }
+    setModalTitle(heading);
+    setModalText(message);
+    setModalVisible(true);
+  };
+
+  // NEW: Fade-in and scale animation
+  useEffect(() => {
+    if (modalVisible) {
+      const animation = Animated.parallel([
+        Animated.timing(fadeAnimation, {
+          toValue: 1,
+          duration: 400,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+
+        Animated.spring(scaleAnimation, {
+          toValue: 1,
+          friction: 7,
+          tension: 50,
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+      ]);
+
+      animation.start();
+
+      return () => animation.stop();
+    }
+  }, [modalVisible, fadeAnimation, scaleAnimation]);
+
+  // Close modal with animation
+  const closeModal = () => {
+    Animated.parallel([
+      Animated.timing(fadeAnimation, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+
+      Animated.timing(scaleAnimation, {
+        toValue: 0.75,
+        duration: 200,
+        useNativeDriver: Platform.OS !== 'web',
+      }),
+    ]).start(({ finished }) => {
+      if (finished) {
+        setModalVisible(false);
+      }
+    });
+  };
+
+  // Display entered search text
+  const handleSearch = () => {
+    if (searchText.trim() === '') {
+      openModal(
+        'Search',
+        'Please enter a search term.'
+      );
+      return;
+    }
+
+    openModal('Search Term', searchText.trim());
+  };
+
+  // Display selected item's name
+  const handleItem = (itemName) => {
+    openModal('Selected Item', itemName);
+  };
 
   return (
-    <SafeAreaView
-      style={styles.container}
-      edges={['bottom']}
-    >
-      <Text style={styles.title}>{title}</Text>
+    <View style={styles.container}>
+      <Text style={styles.title}>
+        {title}
+      </Text>
 
-      {/* Search box from Module 04 */}
+      {/* Search box */}
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
@@ -154,73 +233,90 @@ function StarWarsList({ title, endpoint, labelField }) {
       </View>
 
       <Text style={styles.instructions}>
-        Swipe left on an item to view its name.
+        Swipe left or tap an item to view its name.
       </Text>
 
-      {/* Scrollable and swipeable API list */}
+      {/* Loading, error, and scrollable list */}
       {loading ? (
         <ActivityIndicator
           size="large"
           color="#333333"
+          style={styles.loader}
         />
       ) : error ? (
-        <Text style={styles.error}>{error}</Text>
+        <Text style={styles.errorText}>
+          {error}
+        </Text>
       ) : (
         <ScrollView
           style={styles.scrollView}
-          contentContainerStyle={styles.list}
-          showsVerticalScrollIndicator={true}
+          contentContainerStyle={styles.listContent}
           keyboardShouldPersistTaps="handled"
         >
-          {items.map((item) => (
-            <SwipeableItem
-              key={item.url}
-              name={item[labelField]}
-              onSwipe={handleSwipe}
-            />
-          ))}
+          {items.map((item, index) => {
+            const itemName = item.name || item.title;
+
+            return (
+              <SwipeableItem
+                key={item.url || `${endpoint}-${index}`}
+                itemName={itemName}
+                onSelect={handleItem}
+              />
+            );
+          })}
         </ScrollView>
       )}
 
-      {/* Modal for search and swipe actions */}
+      {/* Animated modal dialog */}
       <Modal
-        visible={modalVisible}
         transparent={true}
-        animationType="fade"
+        visible={modalVisible}
+        animationType="none"
         onRequestClose={closeModal}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>
-              {modalTitle}
-            </Text>
-
-            <Text style={styles.modalText}>
-              {modalText}
-            </Text>
-
-            <Pressable
-              style={styles.closeButton}
-              onPress={closeModal}
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <View style={styles.modalOverlay}>
+            <Animated.View
+              style={[
+                styles.modalContent,
+                {
+                  opacity: fadeAnimation,
+                  transform: [
+                    { scale: scaleAnimation },
+                  ],
+                },
+              ]}
             >
-              <Text style={styles.closeButtonText}>
-                OK
+              <Text style={styles.modalTitle}>
+                {modalTitle}
               </Text>
-            </Pressable>
+
+              <Text style={styles.modalText}>
+                {modalText}
+              </Text>
+
+              <TouchableOpacity
+                style={styles.closeButton}
+                onPress={closeModal}
+              >
+                <Text style={styles.closeButtonText}>
+                  Close
+                </Text>
+              </TouchableOpacity>
+            </Animated.View>
           </View>
-        </View>
+        </GestureHandlerRootView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 // Planets screen
 function PlanetsScreen() {
   return (
-    <StarWarsList
+    <StarWarsScreen
       title="Planets"
       endpoint="planets"
-      labelField="name"
     />
   );
 }
@@ -228,10 +324,9 @@ function PlanetsScreen() {
 // Films screen
 function FilmsScreen() {
   return (
-    <StarWarsList
+    <StarWarsScreen
       title="Films"
       endpoint="films"
-      labelField="title"
     />
   );
 }
@@ -239,19 +334,15 @@ function FilmsScreen() {
 // Spaceships screen
 function SpaceshipsScreen() {
   return (
-    <StarWarsList
+    <StarWarsScreen
       title="Spaceships"
       endpoint="starships"
-      labelField="name"
     />
   );
 }
 
-const Tab = createBottomTabNavigator();
-const Drawer = createDrawerNavigator();
-
 // Bottom tab navigation for iOS
-function IosNavigation() {
+function IOSNavigation() {
   return (
     <Tab.Navigator>
       <Tab.Screen
@@ -273,9 +364,9 @@ function IosNavigation() {
 }
 
 // Drawer navigation for Android and web
-function AndroidNavigation() {
+function DrawerNavigation() {
   return (
-    <Drawer.Navigator initialRouteName="Planets">
+    <Drawer.Navigator>
       <Drawer.Screen
         name="Planets"
         component={PlanetsScreen}
@@ -298,15 +389,13 @@ function AndroidNavigation() {
 export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <NavigationContainer>
-          {Platform.OS === 'ios' ? (
-            <IosNavigation />
-          ) : (
-            <AndroidNavigation />
-          )}
-        </NavigationContainer>
-      </SafeAreaProvider>
+      <NavigationContainer>
+        {Platform.OS === 'ios' ? (
+          <IOSNavigation />
+        ) : (
+          <DrawerNavigation />
+        )}
+      </NavigationContainer>
     </GestureHandlerRootView>
   );
 }
@@ -316,53 +405,54 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#ffffff',
+    padding: 12,
   },
 
   title: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: 'bold',
     textAlign: 'center',
-    marginVertical: 20,
+    marginTop: 10,
+    marginBottom: 18,
   },
 
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
     marginBottom: 10,
   },
 
   searchInput: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#999999',
+    borderColor: '#bbbbbb',
     borderRadius: 8,
     padding: 12,
-    marginRight: 10,
+    marginRight: 8,
     fontSize: 16,
+    backgroundColor: '#ffffff',
   },
 
   instructions: {
     textAlign: 'center',
-    color: '#666666',
-    marginBottom: 15,
-    fontSize: 14,
+    color: '#777777',
+    fontSize: 13,
+    marginBottom: 12,
   },
 
   scrollView: {
     flex: 1,
   },
 
-  list: {
-    paddingHorizontal: 16,
-    paddingBottom: 20,
+  listContent: {
+    paddingBottom: 15,
   },
 
   listItem: {
-    padding: 18,
-    marginBottom: 10,
     backgroundColor: '#eeeeee',
+    padding: 18,
     borderRadius: 8,
+    marginBottom: 10,
   },
 
   itemText: {
@@ -371,29 +461,34 @@ const styles = StyleSheet.create({
   },
 
   swipeAction: {
-    backgroundColor: '#2878c8',
+    backgroundColor: '#4682b4',
     justifyContent: 'center',
     alignItems: 'center',
     width: 100,
-    marginBottom: 10,
     borderRadius: 8,
+    marginBottom: 10,
   },
 
-  swipeText: {
+  swipeActionText: {
     color: '#ffffff',
     fontSize: 16,
     fontWeight: 'bold',
   },
 
-  error: {
+  loader: {
+    marginTop: 30,
+  },
+
+  errorText: {
     color: 'red',
     textAlign: 'center',
-    margin: 20,
+    marginTop: 20,
+    fontSize: 16,
   },
 
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -402,15 +497,17 @@ const styles = StyleSheet.create({
     width: '80%',
     maxWidth: 400,
     backgroundColor: '#ffffff',
+    borderRadius: 15,
     padding: 25,
-    borderRadius: 12,
     alignItems: 'center',
+    elevation: 8,
   },
 
   modalTitle: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: 'bold',
     marginBottom: 15,
+    textAlign: 'center',
   },
 
   modalText: {

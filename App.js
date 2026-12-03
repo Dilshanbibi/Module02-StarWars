@@ -15,21 +15,77 @@ import {
   ActivityIndicator,
   Platform,
   Animated,
+  Image,
 } from 'react-native';
 
 import {
   GestureHandlerRootView,
 } from 'react-native-gesture-handler';
 
-// Corrected Swipeable import
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
-import { NavigationContainer } from '@react-navigation/native';
+import {
+  NavigationContainer,
+  useIsFocused,
+} from '@react-navigation/native';
+
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 
 const Tab = createBottomTabNavigator();
 const Drawer = createDrawerNavigator();
+
+// Module 05 Assignment 3: Space-themed banner image
+const BANNER_URI =
+  'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=1200&q=80';
+
+// Lazy-loaded image component.
+// The image is requested only when the screen becomes active.
+function LazyBanner() {
+  const isFocused = useIsFocused();
+
+  const [requested, setRequested] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (isFocused) {
+      setRequested(true);
+    }
+  }, [isFocused]);
+
+  return (
+    <View style={styles.banner}>
+      {requested && !failed && (
+        <Image
+          source={{ uri: BANNER_URI }}
+          style={styles.bannerImage}
+          resizeMode="cover"
+          accessibilityLabel="Earth viewed from space"
+          onLoadEnd={() => setLoading(false)}
+          onError={() => {
+            setFailed(true);
+            setLoading(false);
+          }}
+        />
+      )}
+
+      {requested && loading && !failed && (
+        <ActivityIndicator
+          style={StyleSheet.absoluteFill}
+          color="#ffffff"
+          size="large"
+        />
+      )}
+
+      {failed && (
+        <Text style={styles.bannerError}>
+          Unable to load image.
+        </Text>
+      )}
+    </View>
+  );
+}
 
 // Reusable Swipeable list item
 function SwipeableItem({ itemName, onSelect }) {
@@ -80,7 +136,7 @@ function StarWarsScreen({ title, endpoint }) {
   const [modalText, setModalText] = useState('');
   const [modalTitle, setModalTitle] = useState('');
 
-  // Animation values for Module 05 Assignment 2
+  // Animation values from Module 05 Assignment 2
   const fadeAnimation = useRef(
     new Animated.Value(0)
   ).current;
@@ -89,7 +145,7 @@ function StarWarsScreen({ title, endpoint }) {
     new Animated.Value(0.75)
   ).current;
 
-  // Fetch data from Star Wars API
+  // Fetch data from the Star Wars API
   useEffect(() => {
     let active = true;
 
@@ -146,7 +202,7 @@ function StarWarsScreen({ title, endpoint }) {
     setModalVisible(true);
   };
 
-  // NEW: Fade-in and scale animation
+  // Fade-in and scale animation
   useEffect(() => {
     if (modalVisible) {
       const animation = Animated.parallel([
@@ -211,6 +267,11 @@ function StarWarsScreen({ title, endpoint }) {
 
   return (
     <View style={styles.container}>
+
+      {/* Module 05 Assignment 3: Lazy-loaded image */}
+      <LazyBanner />
+
+      {/* Screen title */}
       <Text style={styles.title}>
         {title}
       </Text>
@@ -406,6 +467,28 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#ffffff',
     padding: 12,
+  },
+
+  // New image banner styles
+  banner: {
+    height: 120,
+    width: '100%',
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: '#101827',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  bannerImage: {
+    width: '100%',
+    height: '100%',
+  },
+
+  bannerError: {
+    color: '#ffffff',
+    textAlign: 'center',
+    fontSize: 14,
   },
 
   title: {

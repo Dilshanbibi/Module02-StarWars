@@ -1,4 +1,3 @@
-
 import 'react-native-gesture-handler';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -22,6 +21,8 @@ import {
   GestureHandlerRootView,
 } from 'react-native-gesture-handler';
 
+import { useNetInfo } from '@react-native-community/netinfo';
+
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import {
@@ -39,9 +40,8 @@ const Drawer = createDrawerNavigator();
 const BANNER_URI =
   'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=1200&q=80';
 
-// Lazy-loaded image component.
-// The image is requested only when the screen becomes active.
-function LazyBanner() {
+// Lazy-loaded image component
+function LazyBanner({ offline }) {
   const isFocused = useIsFocused();
 
   const [requested, setRequested] = useState(false);
@@ -49,10 +49,18 @@ function LazyBanner() {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (isFocused) {
+    if (isFocused && !offline) {
       setRequested(true);
     }
-  }, [isFocused]);
+  }, [isFocused, offline]);
+
+  // Retry the image when connectivity returns
+  useEffect(() => {
+    if (!offline && failed) {
+      setFailed(false);
+      setLoading(true);
+    }
+  }, [offline]);
 
   return (
     <View style={styles.banner}>
@@ -70,12 +78,18 @@ function LazyBanner() {
         />
       )}
 
-      {requested && loading && !failed && (
+      {requested && loading && !failed && !offline && (
         <ActivityIndicator
           style={StyleSheet.absoluteFill}
           color="#ffffff"
           size="large"
         />
+      )}
+
+      {offline && !requested && (
+        <Text style={styles.bannerError}>
+          Image unavailable while offline.
+        </Text>
       )}
 
       {failed && (
@@ -128,6 +142,15 @@ function SwipeableItem({ itemName, onSelect }) {
 
 // Reusable screen for Planets, Films, and Spaceships
 function StarWarsScreen({ title, endpoint }) {
+
+  // Module 06 Assignment 1: Detect network connectivity
+  const netInfo = useNetInfo();
+
+  const offline =
+    netInfo.isConnected === false ||
+    netInfo.isInternetReachable === false;
+
+  const [retryCount, setRetryCount] = useState(0);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -149,13 +172,29 @@ function StarWarsScreen({ title, endpoint }) {
   useEffect(() => {
     let active = true;
 
+    // Do not fetch data when the network is unavailable
+    if (offline) {
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+
+    // Prevent requests from loading indefinitely
+    const timeout = setTimeout(() => {
+      controller.abort();
+    }, 15000);
+
     async function fetchData() {
       try {
         setLoading(true);
         setError('');
 
         const response = await fetch(
-          `https://swapi.info/api/${endpoint}`
+          `https://swapi.info/api/${endpoint}`,
+          {
+            signal: controller.signal,
+          }
         );
 
         if (!response.ok) {
@@ -173,9 +212,13 @@ function StarWarsScreen({ title, endpoint }) {
         }
       } catch (err) {
         if (active) {
-          setError('Unable to load Star Wars data.');
+          setError(
+            'Unable to reach the Star Wars service. Please check your internet connection and try again.'
+          );
         }
       } finally {
+        clearTimeout(timeout);
+
         if (active) {
           setLoading(false);
         }
@@ -186,8 +229,12 @@ function StarWarsScreen({ title, endpoint }) {
 
     return () => {
       active = false;
+      clearTimeout(timeout);
+      controller.abort();
     };
-  }, [endpoint]);
+
+    // Automatically reload when internet connectivity returns
+  }, [endpoint, offline, retryCount]);
 
   // Open modal and reset animation values
   const openModal = (heading, message) => {
@@ -254,6 +301,7 @@ function StarWarsScreen({ title, endpoint }) {
         'Search',
         'Please enter a search term.'
       );
+
       return;
     }
 
@@ -269,7 +317,25 @@ function StarWarsScreen({ title, endpoint }) {
     <View style={styles.container}>
 
       {/* Module 05 Assignment 3: Lazy-loaded image */}
-      <LazyBanner />
+      <LazyBanner offline={offline} />
+
+      {/* Module 06 Assignment 1: Offline warning */}
+      {offline && (
+        <View
+          style={styles.offlineBanner}
+          accessibilityRole="alert"
+        >
+          <Text style={styles.offlineTitle}>
+            No Internet Connection
+          </Text>
+
+          <Text style={styles.offlineText}>
+            You are offline. Please check your internet
+            connection. Data will reload automatically
+            when you reconnect.
+          </Text>
+        </View>
+      )}
 
       {/* Screen title */}
       <Text style={styles.title}>
@@ -297,23 +363,52 @@ function StarWarsScreen({ title, endpoint }) {
         Swipe left or tap an item to view its name.
       </Text>
 
-      {/* Loading, error, and scrollable list */}
-      {loading ? (
+      {/* Display offline message, loading indicator, or data */}
+      {offline && items.length === 0 ? (
+        <Text style={styles.errorText}>
+          Star Wars data is unavailable while offline.
+          Please reconnect to the internet.
+        </Text>
+
+      ) : loading && !offline ? (
         <ActivityIndicator
           size="large"
           color="#333333"
           style={styles.loader}
         />
-      ) : error ? (
-        <Text style={styles.errorText}>
-          {error}
-        </Text>
+
+      ) : error && !offline ? (
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorText}>
+            {error}
+          </Text>
+
+          <TouchableOpacity
+            style={styles.retryButton}
+            onPress={() => {
+              setRetryCount((previous) => previous + 1);
+            }}
+          >
+            <Text style={styles.retryButtonText}>
+              Try Again
+            </Text>
+          </TouchableOpacity>
+        </View>
+
       ) : (
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.listContent}
           keyboardShouldPersistTaps="handled"
         >
+
+          {/* Previously loaded data remains available offline */}
+          {offline && items.length > 0 && (
+            <Text style={styles.cachedText}>
+              Showing previously loaded data.
+            </Text>
+          )}
+
           {items.map((item, index) => {
             const itemName = item.name || item.title;
 
@@ -469,7 +564,7 @@ const styles = StyleSheet.create({
     padding: 12,
   },
 
-  // New image banner styles
+  // Image banner styles
   banner: {
     height: 120,
     width: '100%',
@@ -488,6 +583,40 @@ const styles = StyleSheet.create({
   bannerError: {
     color: '#ffffff',
     textAlign: 'center',
+    fontSize: 14,
+  },
+
+  // Module 06: Offline warning styles
+  offlineBanner: {
+    backgroundColor: '#b91c1c',
+    borderRadius: 8,
+    padding: 15,
+    marginTop: 10,
+    marginBottom: 5,
+  },
+
+  offlineTitle: {
+    color: '#ffffff',
+    fontSize: 18,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+
+  offlineText: {
+    color: '#ffffff',
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+
+  cachedText: {
+    color: '#856404',
+    backgroundColor: '#fff3cd',
+    padding: 10,
+    borderRadius: 8,
+    textAlign: 'center',
+    marginBottom: 10,
     fontSize: 14,
   },
 
@@ -562,11 +691,30 @@ const styles = StyleSheet.create({
     marginTop: 30,
   },
 
+  errorContainer: {
+    alignItems: 'center',
+    padding: 15,
+  },
+
   errorText: {
     color: 'red',
     textAlign: 'center',
     marginTop: 20,
     fontSize: 16,
+  },
+
+  retryButton: {
+    backgroundColor: '#4682b4',
+    paddingVertical: 12,
+    paddingHorizontal: 25,
+    borderRadius: 8,
+    marginTop: 15,
+  },
+
+  retryButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: 'bold',
   },
 
   modalOverlay: {

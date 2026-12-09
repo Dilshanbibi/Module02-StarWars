@@ -154,7 +154,11 @@ function StarWarsScreen({ title, endpoint }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  // Module 07: Search state
   const [searchText, setSearchText] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+
   const [modalVisible, setModalVisible] = useState(false);
   const [modalText, setModalText] = useState('');
   const [modalTitle, setModalTitle] = useState('');
@@ -294,19 +298,37 @@ function StarWarsScreen({ title, endpoint }) {
     });
   };
 
-  // Display entered search text
+  // Module 07: Search and filter the list
+  // Search no longer displays a dialog
   const handleSearch = () => {
-    if (searchText.trim() === '') {
-      openModal(
-        'Search',
-        'Please enter a search term.'
-      );
-
-      return;
-    }
-
-    openModal('Search Term', searchText.trim());
+    setSearchQuery(searchText.trim());
   };
+
+  // Clear the search and restore the complete list
+  const handleClearSearch = () => {
+    setSearchText('');
+    setSearchQuery('');
+  };
+
+  // Update the search input
+  const handleSearchTextChange = (text) => {
+    setSearchText(text);
+
+    // Restore all items when the search box is empty
+    if (text.trim() === '') {
+      setSearchQuery('');
+    }
+  };
+
+  // Filter items by name or title
+  // Case-insensitive and partial-word matching
+  const filteredItems = items.filter((item) => {
+    const itemName = item.name || item.title || '';
+
+    return itemName
+      .toLowerCase()
+      .includes(searchQuery.toLowerCase());
+  });
 
   // Display selected item's name
   const handleItem = (itemName) => {
@@ -342,26 +364,50 @@ function StarWarsScreen({ title, endpoint }) {
         {title}
       </Text>
 
-      {/* Search box */}
+      {/* Module 07: Functional search box */}
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
           placeholder={`Search ${title}...`}
           value={searchText}
-          onChangeText={setSearchText}
+          onChangeText={handleSearchTextChange}
           onSubmitEditing={handleSearch}
           returnKeyType="search"
+          autoCorrect={false}
+          autoCapitalize="none"
         />
 
         <Button
           title="Search"
           onPress={handleSearch}
         />
+
+        {/* Clear search button */}
+        {(searchText !== '' || searchQuery !== '') && (
+          <View style={styles.clearButtonContainer}>
+            <Button
+              title="Clear"
+              onPress={handleClearSearch}
+              color="#666666"
+            />
+          </View>
+        )}
       </View>
 
       <Text style={styles.instructions}>
         Swipe left or tap an item to view its name.
       </Text>
+
+      {/* Display the number of matching results */}
+      {searchQuery !== '' && !loading && !error && (
+        <Text style={styles.searchResultsText}>
+          {filteredItems.length}{' '}
+          {filteredItems.length === 1
+            ? 'result'
+            : 'results'}{' '}
+          found for "{searchQuery}"
+        </Text>
+      )}
 
       {/* Display offline message, loading indicator, or data */}
       {offline && items.length === 0 ? (
@@ -409,7 +455,26 @@ function StarWarsScreen({ title, endpoint }) {
             </Text>
           )}
 
-          {items.map((item, index) => {
+          {/* Module 07: Display a message when no results match */}
+          {filteredItems.length === 0 && (
+            <View style={styles.noResultsContainer}>
+              <Text style={styles.noResultsText}>
+                {searchQuery
+                  ? 'No matching results found.'
+                  : 'No items available.'}
+              </Text>
+
+              {searchQuery !== '' && (
+                <Text style={styles.noResultsDescription}>
+                  Try another search term or clear the
+                  search to view all items.
+                </Text>
+              )}
+            </View>
+          )}
+
+          {/* Module 07: Display only matching items */}
+          {filteredItems.map((item, index) => {
             const itemName = item.name || item.title;
 
             return (
@@ -643,6 +708,44 @@ const styles = StyleSheet.create({
     marginRight: 8,
     fontSize: 16,
     backgroundColor: '#ffffff',
+  },
+
+  // Module 07: Clear button
+  clearButtonContainer: {
+    marginLeft: 8,
+  },
+
+  // Module 07: Search result count
+  searchResultsText: {
+    fontSize: 14,
+    color: '#555555',
+    textAlign: 'center',
+    marginBottom: 12,
+    fontWeight: 'bold',
+  },
+
+  // Module 07: No matching results styles
+  noResultsContainer: {
+    padding: 25,
+    alignItems: 'center',
+    backgroundColor: '#f5f5f5',
+    borderRadius: 8,
+    marginTop: 10,
+  },
+
+  noResultsText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#555555',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+
+  noResultsDescription: {
+    fontSize: 14,
+    color: '#777777',
+    textAlign: 'center',
+    lineHeight: 20,
   },
 
   instructions: {

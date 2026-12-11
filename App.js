@@ -1,3 +1,4 @@
+
 import 'react-native-gesture-handler';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -143,12 +144,53 @@ function SwipeableItem({ itemName, onSelect }) {
 // Reusable screen for Planets, Films, and Spaceships
 function StarWarsScreen({ title, endpoint }) {
 
-  // Module 06 Assignment 1: Detect network connectivity
+  // Module 06: Detect network connectivity
   const netInfo = useNetInfo();
 
+  // Updated network detection for Expo Snack Web.
+  // On web, use the browser's connection status.
+  // API request failures are handled separately.
+  const [webOffline, setWebOffline] = useState(() => {
+    if (
+      Platform.OS === 'web' &&
+      typeof navigator !== 'undefined'
+    ) {
+      return navigator.onLine === false;
+    }
+
+    return false;
+  });
+
+  useEffect(() => {
+    if (
+      Platform.OS !== 'web' ||
+      typeof window === 'undefined'
+    ) {
+      return;
+    }
+
+    const handleOnline = () => {
+      setWebOffline(false);
+    };
+
+    const handleOffline = () => {
+      setWebOffline(true);
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
   const offline =
-    netInfo.isConnected === false ||
-    netInfo.isInternetReachable === false;
+    Platform.OS === 'web'
+      ? webOffline
+      : netInfo.isConnected === false ||
+        netInfo.isInternetReachable === false;
 
   const [retryCount, setRetryCount] = useState(0);
   const [items, setItems] = useState([]);
@@ -159,6 +201,7 @@ function StarWarsScreen({ title, endpoint }) {
   const [searchText, setSearchText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Modal state
   const [modalVisible, setModalVisible] = useState(false);
   const [modalText, setModalText] = useState('');
   const [modalTitle, setModalTitle] = useState('');
@@ -179,6 +222,7 @@ function StarWarsScreen({ title, endpoint }) {
     // Do not fetch data when the network is unavailable
     if (offline) {
       setLoading(false);
+      setError('');
       return;
     }
 
@@ -298,30 +342,19 @@ function StarWarsScreen({ title, endpoint }) {
     });
   };
 
-  // Module 07: Search and filter the list
-  // Search no longer displays a dialog
+  // Module 07: Search and filter the displayed list
   const handleSearch = () => {
     setSearchQuery(searchText.trim());
   };
 
-  // Clear the search and restore the complete list
+  // Clear the search and restore the original list
   const handleClearSearch = () => {
     setSearchText('');
     setSearchQuery('');
   };
 
-  // Update the search input
-  const handleSearchTextChange = (text) => {
-    setSearchText(text);
-
-    // Restore all items when the search box is empty
-    if (text.trim() === '') {
-      setSearchQuery('');
-    }
-  };
-
-  // Filter items by name or title
-  // Case-insensitive and partial-word matching
+  // Case-insensitive search filtering
+  // Supports both names and film titles
   const filteredItems = items.filter((item) => {
     const itemName = item.name || item.title || '';
 
@@ -338,10 +371,10 @@ function StarWarsScreen({ title, endpoint }) {
   return (
     <View style={styles.container}>
 
-      {/* Module 05 Assignment 3: Lazy-loaded image */}
+      {/* Module 05: Lazy-loaded image */}
       <LazyBanner offline={offline} />
 
-      {/* Module 06 Assignment 1: Offline warning */}
+      {/* Module 06: Offline warning */}
       {offline && (
         <View
           style={styles.offlineBanner}
@@ -364,17 +397,22 @@ function StarWarsScreen({ title, endpoint }) {
         {title}
       </Text>
 
-      {/* Module 07: Functional search box */}
+      {/* Module 07: Search box */}
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
           placeholder={`Search ${title}...`}
           value={searchText}
-          onChangeText={handleSearchTextChange}
+          onChangeText={(text) => {
+            setSearchText(text);
+
+            if (text.trim() === '') {
+              setSearchQuery('');
+            }
+          }}
           onSubmitEditing={handleSearch}
           returnKeyType="search"
           autoCorrect={false}
-          autoCapitalize="none"
         />
 
         <Button
@@ -382,13 +420,12 @@ function StarWarsScreen({ title, endpoint }) {
           onPress={handleSearch}
         />
 
-        {/* Clear search button */}
         {(searchText !== '' || searchQuery !== '') && (
-          <View style={styles.clearButtonContainer}>
+          <View style={styles.clearButton}>
             <Button
               title="Clear"
-              onPress={handleClearSearch}
               color="#666666"
+              onPress={handleClearSearch}
             />
           </View>
         )}
@@ -399,15 +436,17 @@ function StarWarsScreen({ title, endpoint }) {
       </Text>
 
       {/* Display the number of matching results */}
-      {searchQuery !== '' && !loading && !error && (
-        <Text style={styles.searchResultsText}>
-          {filteredItems.length}{' '}
-          {filteredItems.length === 1
-            ? 'result'
-            : 'results'}{' '}
-          found for "{searchQuery}"
-        </Text>
-      )}
+      {searchQuery !== '' &&
+        !loading &&
+        items.length > 0 && (
+          <Text style={styles.searchResultsText}>
+            {filteredItems.length}{' '}
+            {filteredItems.length === 1
+              ? 'result'
+              : 'results'}{' '}
+            found for "{searchQuery}"
+          </Text>
+        )}
 
       {/* Display offline message, loading indicator, or data */}
       {offline && items.length === 0 ? (
@@ -416,14 +455,14 @@ function StarWarsScreen({ title, endpoint }) {
           Please reconnect to the internet.
         </Text>
 
-      ) : loading && !offline ? (
+      ) : loading && !offline && items.length === 0 ? (
         <ActivityIndicator
           size="large"
           color="#333333"
           style={styles.loader}
         />
 
-      ) : error && !offline ? (
+      ) : error && !offline && items.length === 0 ? (
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>
             {error}
@@ -455,7 +494,28 @@ function StarWarsScreen({ title, endpoint }) {
             </Text>
           )}
 
-          {/* Module 07: Display a message when no results match */}
+          {/* Keep previously loaded data if a request fails */}
+          {error && !offline && items.length > 0 && (
+            <View style={styles.errorContainer}>
+              <Text style={styles.cachedText}>
+                Unable to refresh data. Showing previously
+                loaded data.
+              </Text>
+
+              <TouchableOpacity
+                style={styles.retryButton}
+                onPress={() => {
+                  setRetryCount((previous) => previous + 1);
+                }}
+              >
+                <Text style={styles.retryButtonText}>
+                  Try Again
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* Module 07: No matching search results */}
           {filteredItems.length === 0 && (
             <View style={styles.noResultsContainer}>
               <Text style={styles.noResultsText}>
@@ -465,9 +525,8 @@ function StarWarsScreen({ title, endpoint }) {
               </Text>
 
               {searchQuery !== '' && (
-                <Text style={styles.noResultsDescription}>
-                  Try another search term or clear the
-                  search to view all items.
+                <Text style={styles.noResultsHint}>
+                  Try another search term or clear the search.
                 </Text>
               )}
             </View>
@@ -479,7 +538,7 @@ function StarWarsScreen({ title, endpoint }) {
 
             return (
               <SwipeableItem
-                key={item.url || `${endpoint}-${index}`}
+                key={item.url || `${endpoint}-${itemName}-${index}`}
                 itemName={itemName}
                 onSelect={handleItem}
               />
@@ -693,6 +752,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
 
+  // Search box styles
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -710,27 +770,22 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
   },
 
-  // Module 07: Clear button
-  clearButtonContainer: {
+  clearButton: {
     marginLeft: 8,
   },
 
-  // Module 07: Search result count
+  // Module 07: Search results styles
   searchResultsText: {
     fontSize: 14,
-    color: '#555555',
+    fontWeight: 'bold',
+    color: '#444444',
     textAlign: 'center',
     marginBottom: 12,
-    fontWeight: 'bold',
   },
 
-  // Module 07: No matching results styles
   noResultsContainer: {
     padding: 25,
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
-    borderRadius: 8,
-    marginTop: 10,
   },
 
   noResultsText: {
@@ -741,11 +796,10 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
 
-  noResultsDescription: {
+  noResultsHint: {
     fontSize: 14,
     color: '#777777',
     textAlign: 'center',
-    lineHeight: 20,
   },
 
   instructions: {
@@ -820,6 +874,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
 
+  // Animated modal styles
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',

@@ -39,7 +39,7 @@ const Tab = createBottomTabNavigator();
 const Drawer = createDrawerNavigator();
 const Stack = createNativeStackNavigator();
 
-// Module 05 Assignment 3: Space-themed banner image
+// Module 05: Space-themed banner image
 const BANNER_URI =
   'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=1200&q=80';
 
@@ -57,9 +57,8 @@ function LazyBanner({ offline }) {
     }
   }, [isFocused, offline]);
 
-  // Retry the image when connectivity returns
   useEffect(() => {
-    if (!offline && failed) {
+    if (!offline) {
       setFailed(false);
       setLoading(true);
     }
@@ -104,14 +103,12 @@ function LazyBanner({ offline }) {
   );
 }
 
-// Reusable Swipeable list item
+// Module 07: Reusable swipeable list item
 function SwipeableItem({ item, onSelect, showDetails }) {
   const swipeableRef = useRef(null);
 
-  const itemName = item.name || item.title;
+  const itemName = item.name || item.title || 'Unknown';
 
-  // Module 07 Assignment 1:
-  // Swipe left to open the selected item's details.
   const handleSwipe = (direction) => {
     swipeableRef.current?.close();
 
@@ -142,11 +139,7 @@ function SwipeableItem({ item, onSelect, showDetails }) {
         onPress={() => onSelect(item)}
         activeOpacity={0.7}
         accessibilityRole="button"
-        accessibilityLabel={
-          showDetails
-            ? `View details for ${itemName}`
-            : `View ${itemName}`
-        }
+        accessibilityLabel={`View ${itemName}`}
       >
         <View style={styles.itemRow}>
           <Text style={styles.itemText}>
@@ -164,8 +157,7 @@ function SwipeableItem({ item, onSelect, showDetails }) {
   );
 }
 
-// Module 07 Assignment 1:
-// Reusable component for displaying planet information.
+// Reusable component for planet information
 function DetailRow({ label, value }) {
   return (
     <View style={styles.detailRow}>
@@ -180,7 +172,7 @@ function DetailRow({ label, value }) {
   );
 }
 
-// Format API values and handle unknown information.
+// Format API values
 function formatValue(value, unit = '') {
   if (
     value === undefined ||
@@ -195,7 +187,7 @@ function formatValue(value, unit = '') {
   return unit ? `${value} ${unit}` : String(value);
 }
 
-// Format large numbers with commas.
+// Format large numbers
 function formatNumber(value, unit = '') {
   if (
     value === undefined ||
@@ -218,13 +210,10 @@ function formatNumber(value, unit = '') {
   return unit ? `${formatted} ${unit}` : formatted;
 }
 
-// Module 07 Assignment 1:
-// Planet Details screen.
+// Module 07: Planet Details screen
 function PlanetDetailsScreen({ route, navigation }) {
-  // Receive the selected planet from the Planets screen.
   const planet = route.params?.planet;
 
-  // Handle missing planet information safely.
   if (!planet) {
     return (
       <View style={styles.detailsErrorContainer}>
@@ -249,7 +238,6 @@ function PlanetDetailsScreen({ route, navigation }) {
       style={styles.detailsContainer}
       contentContainerStyle={styles.detailsContent}
     >
-      {/* Planet heading */}
       <View style={styles.detailsHeader}>
         <Text style={styles.planetIcon}>
           🪐
@@ -264,7 +252,6 @@ function PlanetDetailsScreen({ route, navigation }) {
         </Text>
       </View>
 
-      {/* General planet information */}
       <View style={styles.detailsCard}>
         <Text style={styles.sectionTitle}>
           General Information
@@ -291,7 +278,6 @@ function PlanetDetailsScreen({ route, navigation }) {
         />
       </View>
 
-      {/* Physical characteristics */}
       <View style={styles.detailsCard}>
         <Text style={styles.sectionTitle}>
           Physical Characteristics
@@ -321,7 +307,6 @@ function PlanetDetailsScreen({ route, navigation }) {
         />
       </View>
 
-      {/* Rotation and orbital information */}
       <View style={styles.detailsCard}>
         <Text style={styles.sectionTitle}>
           Rotation and Orbit
@@ -344,7 +329,6 @@ function PlanetDetailsScreen({ route, navigation }) {
         />
       </View>
 
-      {/* Related Star Wars information */}
       <View style={styles.detailsCard}>
         <Text style={styles.sectionTitle}>
           Related Information
@@ -369,12 +353,10 @@ function PlanetDetailsScreen({ route, navigation }) {
         />
       </View>
 
-      {/* Data source */}
       <Text style={styles.sourceText}>
         Information provided by the Star Wars API.
       </Text>
 
-      {/* Return to the previous screen */}
       <TouchableOpacity
         style={styles.backButton}
         onPress={() => navigation.goBack()}
@@ -392,13 +374,11 @@ function PlanetDetailsScreen({ route, navigation }) {
 function StarWarsScreen({ title, endpoint }) {
   const navigation = useNavigation();
 
-  // Details navigation is implemented only for Planets.
   const showDetails = endpoint === 'planets';
 
-  // Module 06: Detect network connectivity
+  // Module 06: Network connectivity
   const netInfo = useNetInfo();
 
-  // Updated network detection for Expo Snack Web.
   const [webOffline, setWebOffline] = useState(() => {
     if (
       Platform.OS === 'web' &&
@@ -446,16 +426,16 @@ function StarWarsScreen({ title, endpoint }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Module 07: Search state
+  // Search state
   const [searchText, setSearchText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Modal state
+  // Module 04: Modal state
   const [modalVisible, setModalVisible] = useState(false);
   const [modalText, setModalText] = useState('');
   const [modalTitle, setModalTitle] = useState('');
 
-  // Animation values from Module 05 Assignment 2
+  // Module 05: Animation values
   const fadeAnimation = useRef(
     new Animated.Value(0)
   ).current;
@@ -464,11 +444,10 @@ function StarWarsScreen({ title, endpoint }) {
     new Animated.Value(0.75)
   ).current;
 
-  // Fetch data from the Star Wars API
+  // Fetch data from Star Wars API
   useEffect(() => {
     let active = true;
 
-    // Do not fetch data when the network is unavailable
     if (offline) {
       setLoading(false);
       setError('');
@@ -477,7 +456,6 @@ function StarWarsScreen({ title, endpoint }) {
 
     const controller = new AbortController();
 
-    // Prevent requests from loading indefinitely
     const timeout = setTimeout(() => {
       controller.abort();
     }, 15000);
@@ -500,11 +478,17 @@ function StarWarsScreen({ title, endpoint }) {
 
         const data = await response.json();
 
+        const results = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.results)
+          ? data.results
+          : [];
+
         if (active) {
           setItems(
-            Array.isArray(data)
-              ? data
-              : data.results || []
+            results.filter(
+              (item) => item && typeof item === 'object'
+            )
           );
         }
       } catch (err) {
@@ -529,8 +513,6 @@ function StarWarsScreen({ title, endpoint }) {
       clearTimeout(timeout);
       controller.abort();
     };
-
-    // Automatically reload when internet connectivity returns
   }, [endpoint, offline, retryCount]);
 
   // Open modal and reset animation values
@@ -542,11 +524,11 @@ function StarWarsScreen({ title, endpoint }) {
     scaleAnimation.setValue(0.75);
 
     setModalTitle(heading);
-    setModalText(message);
+    setModalText(String(message));
     setModalVisible(true);
   };
 
-  // Fade-in and scale animation
+  // Module 05: Fade-in and scale animation
   useEffect(() => {
     if (modalVisible) {
       const animation = Animated.parallel([
@@ -591,30 +573,43 @@ function StarWarsScreen({ title, endpoint }) {
     });
   };
 
-  // Module 07: Search and filter the displayed list
+  // UPDATED: Module 04 Assignment 2
+  // Display entered search text in a modal.
+  // Preserve Module 07 search filtering.
   const handleSearch = () => {
-    setSearchQuery(searchText.trim());
+    const query = searchText.trim();
+
+    if (query === '') {
+      openModal(
+        'Search',
+        'Please enter a search term.'
+      );
+      return;
+    }
+
+    setSearchQuery(query);
+
+    openModal('Search Term', query);
   };
 
-  // Clear the search and restore the original list
+  // Clear search and restore original list
   const handleClearSearch = () => {
     setSearchText('');
     setSearchQuery('');
   };
 
   // Case-insensitive search filtering
-  // Supports both names and film titles
   const filteredItems = items.filter((item) => {
-    const itemName = item.name || item.title || '';
+    const itemName = String(
+      item.name || item.title || ''
+    );
 
     return itemName
       .toLowerCase()
       .includes(searchQuery.toLowerCase());
   });
 
-  // Module 07 Assignment 1:
-  // Open the Planet Details screen for selected planets.
-  // Films and Spaceships continue using the animated modal.
+  // Open selected item
   const handleItem = (item) => {
     if (showDetails) {
       navigation.navigate('PlanetDetails', {
@@ -623,7 +618,7 @@ function StarWarsScreen({ title, endpoint }) {
     } else {
       openModal(
         'Selected Item',
-        item.name || item.title
+        item.name || item.title || 'Unknown'
       );
     }
   };
@@ -652,12 +647,11 @@ function StarWarsScreen({ title, endpoint }) {
         </View>
       )}
 
-      {/* Screen title */}
       <Text style={styles.title}>
         {title}
       </Text>
 
-      {/* Module 07: Search box */}
+      {/* Module 04: Search input and modal */}
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
@@ -673,32 +667,36 @@ function StarWarsScreen({ title, endpoint }) {
           onSubmitEditing={handleSearch}
           returnKeyType="search"
           autoCorrect={false}
+          accessibilityLabel={`Search ${title}`}
         />
 
-        <Button
-          title="Search"
-          onPress={handleSearch}
-        />
-
-        {(searchText !== '' || searchQuery !== '') && (
-          <View style={styles.clearButton}>
+        <View style={styles.searchButtons}>
+          <View style={styles.searchButton}>
             <Button
-              title="Clear"
-              color="#666666"
-              onPress={handleClearSearch}
+              title="Search"
+              onPress={handleSearch}
             />
           </View>
-        )}
+
+          {(searchText !== '' || searchQuery !== '') && (
+            <View style={styles.clearButton}>
+              <Button
+                title="Clear"
+                color="#666666"
+                onPress={handleClearSearch}
+              />
+            </View>
+          )}
+        </View>
       </View>
 
-      {/* Instructions for the selected category */}
       <Text style={styles.instructions}>
         {showDetails
           ? 'Swipe left or tap a planet to view its details.'
           : 'Swipe left or tap an item to view its name.'}
       </Text>
 
-      {/* Display the number of matching results */}
+      {/* Module 07: Search results */}
       {searchQuery !== '' &&
         !loading &&
         items.length > 0 && (
@@ -711,7 +709,7 @@ function StarWarsScreen({ title, endpoint }) {
           </Text>
         )}
 
-      {/* Display offline message, loading indicator, or data */}
+      {/* Offline, loading, error, and data display */}
       {offline && items.length === 0 ? (
         <Text style={styles.errorText}>
           Star Wars data is unavailable while offline.
@@ -750,14 +748,12 @@ function StarWarsScreen({ title, endpoint }) {
           keyboardShouldPersistTaps="handled"
         >
 
-          {/* Previously loaded data remains available offline */}
           {offline && items.length > 0 && (
             <Text style={styles.cachedText}>
               Showing previously loaded data.
             </Text>
           )}
 
-          {/* Keep previously loaded data if a request fails */}
           {error && !offline && items.length > 0 && (
             <View style={styles.errorContainer}>
               <Text style={styles.cachedText}>
@@ -778,7 +774,6 @@ function StarWarsScreen({ title, endpoint }) {
             </View>
           )}
 
-          {/* Module 07: No matching search results */}
           {filteredItems.length === 0 && (
             <View style={styles.noResultsContainer}>
               <Text style={styles.noResultsText}>
@@ -795,9 +790,10 @@ function StarWarsScreen({ title, endpoint }) {
             </View>
           )}
 
-          {/* Display matching items with swipe functionality */}
+          {/* Display matching items */}
           {filteredItems.map((item, index) => {
-            const itemName = item.name || item.title;
+            const itemName =
+              item.name || item.title || 'Unknown';
 
             return (
               <SwipeableItem
@@ -814,7 +810,7 @@ function StarWarsScreen({ title, endpoint }) {
         </ScrollView>
       )}
 
-      {/* Animated modal dialog for Films and Spaceships */}
+      {/* Module 04 and Module 05: Animated modal */}
       <Modal
         transparent={true}
         visible={modalVisible}
@@ -845,6 +841,7 @@ function StarWarsScreen({ title, endpoint }) {
               <TouchableOpacity
                 style={styles.closeButton}
                 onPress={closeModal}
+                accessibilityRole="button"
               >
                 <Text style={styles.closeButtonText}>
                   Close
@@ -910,7 +907,7 @@ function IOSNavigation() {
   );
 }
 
-// Drawer navigation for Android and web
+// Drawer navigation for Android and Web
 function DrawerNavigation() {
   return (
     <Drawer.Navigator>
@@ -932,7 +929,7 @@ function DrawerNavigation() {
   );
 }
 
-// Preserve platform-specific navigation.
+// Platform-specific navigation
 function MainNavigation() {
   return Platform.OS === 'ios'
     ? <IOSNavigation />
@@ -944,11 +941,8 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <NavigationContainer>
-
-        {/* Module 07 Assignment 1: Stack navigation */}
         <Stack.Navigator>
 
-          {/* Existing Star Wars application */}
           <Stack.Screen
             name="Main"
             component={MainNavigation}
@@ -957,7 +951,6 @@ export default function App() {
             }}
           />
 
-          {/* New Planet Details page */}
           <Stack.Screen
             name="PlanetDetails"
             component={PlanetDetailsScreen}
@@ -988,7 +981,7 @@ const styles = StyleSheet.create({
     padding: 12,
   },
 
-  // Image banner styles
+  // Banner styles
   banner: {
     height: 120,
     width: '100%',
@@ -1010,7 +1003,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 
-  // Module 06: Offline warning styles
+  // Offline warning styles
   offlineBanner: {
     backgroundColor: '#b91c1c',
     borderRadius: 8,
@@ -1052,29 +1045,43 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
 
-  // Search box styles
+  // UPDATED: Responsive search layout
   searchContainer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 10,
   },
 
   searchInput: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 120,
+    minWidth: 0,
     borderWidth: 1,
     borderColor: '#bbbbbb',
     borderRadius: 8,
     padding: 12,
-    marginRight: 8,
     fontSize: 16,
     backgroundColor: '#ffffff',
   },
 
-  clearButton: {
-    marginLeft: 8,
+  searchButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
 
-  // Module 07: Search results styles
+  searchButton: {
+    flexShrink: 0,
+  },
+
+  clearButton: {
+    flexShrink: 0,
+  },
+
+  // Search result styles
   searchResultsText: {
     fontSize: 14,
     fontWeight: 'bold',
@@ -1109,6 +1116,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
 
+  // ScrollView styles
   scrollView: {
     flex: 1,
   },
@@ -1143,6 +1151,7 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
 
+  // Swipe styles
   swipeAction: {
     backgroundColor: '#4682b4',
     justifyContent: 'center',
@@ -1232,7 +1241,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
 
-  // Module 07 Assignment 1:
   // Planet Details screen styles
   detailsContainer: {
     flex: 1,

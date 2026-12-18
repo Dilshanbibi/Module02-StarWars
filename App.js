@@ -21,9 +21,9 @@ import {
   GestureHandlerRootView,
 } from 'react-native-gesture-handler';
 
-import { useNetInfo } from '@react-native-community/netinfo';
-
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+
+import { useNetInfo } from '@react-native-community/netinfo';
 
 import {
   NavigationContainer,
@@ -39,11 +39,10 @@ const Tab = createBottomTabNavigator();
 const Drawer = createDrawerNavigator();
 const Stack = createNativeStackNavigator();
 
-// Module 05: Space-themed banner image
 const BANNER_URI =
   'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=1200&q=80';
 
-// Lazy-loaded image component
+// Module 05: Lazy-loaded banner image
 function LazyBanner({ offline }) {
   const isFocused = useIsFocused();
 
@@ -57,13 +56,6 @@ function LazyBanner({ offline }) {
     }
   }, [isFocused, offline]);
 
-  useEffect(() => {
-    if (!offline) {
-      setFailed(false);
-      setLoading(true);
-    }
-  }, [offline]);
-
   return (
     <View style={styles.banner}>
       {requested && !failed && (
@@ -72,6 +64,7 @@ function LazyBanner({ offline }) {
           style={styles.bannerImage}
           resizeMode="cover"
           accessibilityLabel="Earth viewed from space"
+          onLoadStart={() => setLoading(true)}
           onLoadEnd={() => setLoading(false)}
           onError={() => {
             setFailed(true);
@@ -103,24 +96,38 @@ function LazyBanner({ offline }) {
   );
 }
 
-// Module 07: Reusable swipeable list item
-function SwipeableItem({ item, onSelect, showDetails }) {
+// Module 05 Assignment 1: Swipeable list items
+// Swiping opens a modal.
+// Tapping a planet opens its details screen.
+function SwipeableItem({
+  item,
+  onSwipe,
+  onSelect,
+  showDetails,
+}) {
   const swipeableRef = useRef(null);
 
   const itemName = item.name || item.title || 'Unknown';
 
-  const handleSwipe = (direction) => {
+  const handleSwipe = () => {
     swipeableRef.current?.close();
 
-    if (direction === 'right') {
-      onSelect(item);
-    }
+    // Always display the item's text when swiped.
+    onSwipe(item);
   };
 
   const renderRightActions = () => (
     <View style={styles.swipeAction}>
       <Text style={styles.swipeActionText}>
-        {showDetails ? 'Details' : 'View'}
+        View
+      </Text>
+    </View>
+  );
+
+  const renderLeftActions = () => (
+    <View style={styles.swipeAction}>
+      <Text style={styles.swipeActionText}>
+        View
       </Text>
     </View>
   );
@@ -129,9 +136,12 @@ function SwipeableItem({ item, onSelect, showDetails }) {
     <Swipeable
       ref={swipeableRef}
       renderRightActions={renderRightActions}
+      renderLeftActions={renderLeftActions}
       onSwipeableOpen={handleSwipe}
       rightThreshold={40}
+      leftThreshold={40}
       overshootRight={false}
+      overshootLeft={false}
       enableTrackpadTwoFingerGesture
     >
       <TouchableOpacity
@@ -157,7 +167,7 @@ function SwipeableItem({ item, onSelect, showDetails }) {
   );
 }
 
-// Reusable component for planet information
+// Reusable planet information row
 function DetailRow({ label, value }) {
   return (
     <View style={styles.detailRow}>
@@ -430,12 +440,12 @@ function StarWarsScreen({ title, endpoint }) {
   const [searchText, setSearchText] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Module 04: Modal state
+  // Modal state
   const [modalVisible, setModalVisible] = useState(false);
   const [modalText, setModalText] = useState('');
   const [modalTitle, setModalTitle] = useState('');
 
-  // Module 05: Animation values
+  // Module 05 Assignment 2: Animation values
   const fadeAnimation = useRef(
     new Animated.Value(0)
   ).current;
@@ -482,7 +492,11 @@ function StarWarsScreen({ title, endpoint }) {
           ? data
           : Array.isArray(data?.results)
           ? data.results
-          : [];
+          : null;
+
+        if (!results) {
+          throw new Error('Unexpected API response.');
+        }
 
         if (active) {
           setItems(
@@ -515,7 +529,7 @@ function StarWarsScreen({ title, endpoint }) {
     };
   }, [endpoint, offline, retryCount]);
 
-  // Open modal and reset animation values
+  // Open the animated modal
   const openModal = (heading, message) => {
     fadeAnimation.stopAnimation();
     scaleAnimation.stopAnimation();
@@ -528,7 +542,7 @@ function StarWarsScreen({ title, endpoint }) {
     setModalVisible(true);
   };
 
-  // Module 05: Fade-in and scale animation
+  // Module 05 Assignment 2: Fade and scale animation
   useEffect(() => {
     if (modalVisible) {
       const animation = Animated.parallel([
@@ -566,16 +580,12 @@ function StarWarsScreen({ title, endpoint }) {
         duration: 200,
         useNativeDriver: Platform.OS !== 'web',
       }),
-    ]).start(({ finished }) => {
-      if (finished) {
-        setModalVisible(false);
-      }
+    ]).start(() => {
+      setModalVisible(false);
     });
   };
 
-  // UPDATED: Module 04 Assignment 2
-  // Display entered search text in a modal.
-  // Preserve Module 07 search filtering.
+  // Module 04: Search input and search modal
   const handleSearch = () => {
     const query = searchText.trim();
 
@@ -584,6 +594,7 @@ function StarWarsScreen({ title, endpoint }) {
         'Search',
         'Please enter a search term.'
       );
+
       return;
     }
 
@@ -592,7 +603,7 @@ function StarWarsScreen({ title, endpoint }) {
     openModal('Search Term', query);
   };
 
-  // Clear search and restore original list
+  // Clear search and restore the full list
   const handleClearSearch = () => {
     setSearchText('');
     setSearchQuery('');
@@ -609,7 +620,17 @@ function StarWarsScreen({ title, endpoint }) {
       .includes(searchQuery.toLowerCase());
   });
 
-  // Open selected item
+  // Module 05 Assignment 1:
+  // Swiping ANY item displays its text in a modal.
+  const handleSwipeItem = (item) => {
+    openModal(
+      'Selected Item',
+      item.name || item.title || 'Unknown'
+    );
+  };
+
+  // Module 07:
+  // Tapping a planet opens the Planet Details screen.
   const handleItem = (item) => {
     if (showDetails) {
       navigation.navigate('PlanetDetails', {
@@ -626,7 +647,7 @@ function StarWarsScreen({ title, endpoint }) {
   return (
     <View style={styles.container}>
 
-      {/* Module 05: Lazy-loaded image */}
+      {/* Module 05 Assignment 3: Lazy-loaded image */}
       <LazyBanner offline={offline} />
 
       {/* Module 06: Offline warning */}
@@ -651,7 +672,7 @@ function StarWarsScreen({ title, endpoint }) {
         {title}
       </Text>
 
-      {/* Module 04: Search input and modal */}
+      {/* Search input and buttons */}
       <View style={styles.searchContainer}>
         <TextInput
           style={styles.searchInput}
@@ -692,11 +713,11 @@ function StarWarsScreen({ title, endpoint }) {
 
       <Text style={styles.instructions}>
         {showDetails
-          ? 'Swipe left or tap a planet to view its details.'
-          : 'Swipe left or tap an item to view its name.'}
+          ? 'Swipe a planet left or right to view its name. Tap to view its details.'
+          : 'Swipe left or right, or tap an item to view its name.'}
       </Text>
 
-      {/* Module 07: Search results */}
+      {/* Search results count */}
       {searchQuery !== '' &&
         !loading &&
         items.length > 0 && (
@@ -742,10 +763,13 @@ function StarWarsScreen({ title, endpoint }) {
         </View>
 
       ) : (
+        // Module 05 Assignment 1:
+        // ScrollView allows users to scroll through all items.
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.listContent}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={true}
         >
 
           {offline && items.length > 0 && (
@@ -790,7 +814,7 @@ function StarWarsScreen({ title, endpoint }) {
             </View>
           )}
 
-          {/* Display matching items */}
+          {/* Every item is swipeable */}
           {filteredItems.map((item, index) => {
             const itemName =
               item.name || item.title || 'Unknown';
@@ -802,6 +826,7 @@ function StarWarsScreen({ title, endpoint }) {
                   `${endpoint}-${itemName}-${index}`
                 }
                 item={item}
+                onSwipe={handleSwipeItem}
                 onSelect={handleItem}
                 showDetails={showDetails}
               />
@@ -810,7 +835,7 @@ function StarWarsScreen({ title, endpoint }) {
         </ScrollView>
       )}
 
-      {/* Module 04 and Module 05: Animated modal */}
+      {/* Animated modal dialog */}
       <Modal
         transparent={true}
         visible={modalVisible}
@@ -1045,7 +1070,7 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
 
-  // UPDATED: Responsive search layout
+  // Responsive search layout
   searchContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1151,7 +1176,7 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
 
-  // Swipe styles
+  // Swipeable action styles
   swipeAction: {
     backgroundColor: '#4682b4',
     justifyContent: 'center',
